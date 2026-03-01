@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Smart IoT Waste Segregation</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='simulation.css') }}">
+</head>
+
+<body>
+
+    <h1 class="title">🤖 Smart IoT Waste Segregation System</h1>
+
+    <div class="main-container">
+
+        <!-- DRY BIN -->
+        <div class="bin dry-bin">
+            <h2>DRY BIN</h2>
+            <ul id="dryList"></ul>
+        </div>
+
+        <!-- ROBOT ARM -->
+        <div class="robot-section">
+            <div class="arm-base"></div>
+            <div class="robot-arm" id="robotArm">
+                <div class="arm-joint"></div>
+                <div class="arm-extension"></div>
+                <div class="gripper" id="gripper"></div>
+            </div>
+        </div>
+
+        <!-- WET BIN -->
+        <div class="bin wet-bin">
+            <h2>WET BIN</h2>
+            <ul id="wetList"></ul>
+        </div>
+
+    </div>
+
+    <div class="progress-container">
+        <div id="progressBar"></div>
+    </div>
+
+    <div class="queue-section">
+        <h3>📋 Processing Queue</h3>
+
+        <div class="queue-container">
+            <ul id="queueList">
+                {% for item in detections %}
+                <li data-type="{{ item.waste_type }}">
+                    <span class="coord">
+                        ({{ item.center[0] }}, {{ item.center[1] }})
+                    </span>
+                    <span class="type {{ item.waste_type|lower }}">
+                        {{ item.waste_type }}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <h2 id="completionMessage" class="completion" hidden>
+        ✅ All Waste Segregated Successfully!
+    </h2>
+
+    <button id="resetBtn" class="reset-btn" hidden onclick="goHome()">
+        🔄 Scan New Waste
+    </button>
+
+    <script>
+        let queueItems = document.querySelectorAll("#queueList li");
+        let index = 0;
+
+        let dryCount = 0;
+        let wetCount = 0;
+        let total = queueItems.length;
+
+        function updateProgress() {
+            let progress = ((index) / total) * 100;
+            document.getElementById("progressBar").style.width = progress + "%";
+        }
+
+        function returnToHomePosition() {
+
+            let arm = document.getElementById("robotArm");
+            let gripper = document.getElementById("gripper");
+            let message = document.getElementById("completionMessage");
+            let resetBtn = document.getElementById("resetBtn");
+
+            // 🔥 SHOW MESSAGE
+            message.hidden = false;
+
+            arm.style.transform = "rotate(0deg)";
+            gripper.classList.remove("active");
+
+            setTimeout(() => {
+                message.innerText = "🔄 Returning to Home Position...";
+            }, 500);
+
+            setTimeout(() => {
+                message.innerText = "✅ All Waste Segregated Successfully!";
+                resetBtn.hidden = false;
+            }, 1500);
+        }
+
+        function processNext() {
+
+            if (index >= total) {
+                clearInterval(interval);  // stop loop
+                returnToHomePosition();
+                return;
+            }
+
+            let item = queueItems[index];
+            let type = item.getAttribute("data-type");
+            let arm = document.getElementById("robotArm");
+            let gripper = document.getElementById("gripper");
+
+            gripper.classList.add("active");
+
+            if (type === "DRY") {
+                arm.style.transform = "rotate(35deg)";
+            } else {
+                arm.style.transform = "rotate(-35deg)";
+            }
+
+            setTimeout(() => {
+
+                if (type === "DRY") {
+                    dryCount++;
+                    document.getElementById("dryList").innerHTML += `<li>Item ${dryCount}</li>`;
+                } else {
+                    wetCount++;
+                    document.getElementById("wetList").innerHTML += `<li>Item ${wetCount}</li>`;
+                }
+
+                item.remove();
+                arm.style.transform = "rotate(0deg)";
+                gripper.classList.remove("active");
+
+                index++;
+                updateProgress();
+
+            }, 900);
+        }
+
+        function goHome() {
+            window.location.href = "/";
+        }
+
+        let interval = setInterval(processNext, 1500);
+    </script>
+
+</body>
+
+</html>
